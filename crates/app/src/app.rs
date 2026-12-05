@@ -14,7 +14,6 @@ use std::{
 use fastclipboard_core::{
     history::History,
     settings::{MAX_ITEMS_RANGE, MIN_SIZE, Settings},
-    transform::Transform,
 };
 use slint::{
     ComponentHandle, ModelRc, PhysicalPosition, Timer, VecModel,
@@ -726,39 +725,24 @@ impl App {
         self.paste_payload(payload);
     }
 
-    /// Alt+Enter menu: 0 original, 1 plain text, then the transforms. Transformed text is not added to the history,
-    /// like a plain paste.
-    /// On an image row only "Original" pastes the picture; the other options paste the text OCR finds in it, with the
-    /// transform applied.
+    /// Alt+Enter menu: 0 original, 1 plain text. On an image row, 1 pastes the text OCR finds in the picture.
     fn choose(&self, row: i32, option: i32) {
-        let transform = Transform::from_index(option - 2);
-        let text = {
+        let is_image = {
             let h = self.history.lock().unwrap();
             let Some(idx) = self.resolve_row(&h, row) else {
                 return;
             };
-            let item = &h.items()[idx];
-            if item.image.is_some() {
-                drop(h);
-                if option == 0 {
-                    return self.pick(row, false);
-                }
-                if *self.ocr_status.borrow() != ocr::Status::Ready {
-                    // The preferences explain what is missing; the popup stays open while they are, so the user can
-                    // copy the command into a terminal.
-                    return self.open_prefs();
-                }
-                return self.ocr(row, transform);
-            }
-            match transform {
-                Some(t) => t.apply(&item.text),
-                None => {
-                    drop(h);
-                    return self.pick(row, option == 1);
-                }
-            }
+            h.items()[idx].image.is_some()
         };
-        self.paste_payload(Payload::Text(text, None));
+        if option == 0 || !is_image {
+            return self.pick(row, option == 1);
+        }
+        if *self.ocr_status.borrow() != ocr::Status::Ready {
+            // The preferences explain what is missing; the popup stays open while they are, so the user can copy the
+            // command into a terminal.
+            return self.open_prefs();
+        }
+        self.ocr(row);
     }
 
     /// Checks tesseract and the language packs in a thread and updates the menu and the preferences when it ends.
@@ -785,8 +769,8 @@ impl App {
         *self.ocr_status.borrow_mut() = status;
     }
 
-    /// Pastes the text tesseract finds in the picture (not added to the history), with `transform` applied.
-    fn ocr(&self, row: i32, transform: Option<Transform>) {
+    /// Pastes the text tesseract finds in the picture (not added to the history).
+    fn ocr(&self, row: i32) {
         let png = {
             let h = self.history.lock().unwrap();
             let Some(idx) = self.resolve_row(&h, row) else {
@@ -810,10 +794,7 @@ impl App {
                 lang
             };
             match ocr::extract(&png, &lang) {
-                Ok(text) if !text.is_empty() => {
-                    let text = transform.map_or(text.clone(), |t| t.apply(&text));
-                    post(move |app| app.paste_payload(Payload::Text(text, None)))
-                }
+                Ok(text) if !text.is_empty() => post(move |app| app.paste_payload(Payload::Text(text, None))),
                 Ok(_) => eprintln!("ocr: no text found in the image"),
                 Err(e) => eprintln!("ocr: {e}"),
             }

@@ -28,22 +28,6 @@ msgid "Plain text"
 msgstr "Texto simples"
 
 msgctxt "Main"
-msgid "Trim"
-msgstr "Aparar"
-
-msgctxt "Main"
-msgid "UPPER CASE"
-msgstr "MAIÚSCULAS"
-
-msgctxt "Main"
-msgid "lower case"
-msgstr "minúsculas"
-
-msgctxt "Main"
-msgid "One line"
-msgstr "Uma linha"
-
-msgctxt "Main"
 msgid "Text in the image (OCR)"
 msgstr "Texto na imagem (OCR)"
 
