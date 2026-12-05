@@ -22,7 +22,7 @@ Page: <https://evandro777.github.io/FastClipboard/>
 - Opens centered on the mouse pointer (kept inside that monitor), remembers the size you give it, and closes when it loses focus
 - Pastes back into the window you were using with Ctrl+V (Ctrl+Shift+V in terminals). If that window cannot be refocused, nothing is sent and the entry stays on the clipboard
 - Copies from password managers (the `x-kde-passwordManagerHint` flag, set by KeePassXC, Bitwarden and others) are never recorded. A password manager that does not set it is recorded like any other copy, in clear text in `history.toml` (readable only by your user) until the entry is dropped: use **Clear history** or Shift+Delete when that matters
-- Tray icon (**Open**, **Preferences…**, **Quit**) and start at login; the **☰** button next to the search box opens the preferences too
+- Tray icon (**Open**, **Preferences…**, **Quit**) and start at login; the gear button next to the search box opens the preferences too
 - Interface in English and Português (Brasil); follows the system locale
 
 | Key                   | Action                                                              |

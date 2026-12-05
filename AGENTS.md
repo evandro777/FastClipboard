@@ -56,7 +56,7 @@ A minimal CopyQ-like clipboard history for X11: a background process records tex
   2.. transforms); they paste text only and are not added to the history, like a plain paste. `x11::paste` first releases
   any modifier the user is still holding (query_keymap): otherwise a Shift+Enter pick arrived as Ctrl+Shift+V (Paste Special /
   nothing in xed) and Alt shortcuts as Ctrl+Alt+V. Alt+letter shortcuts were dropped for this menu.
-- Preferences: an overlay inside `Main` (`settings-open`, snapshot page 1), like every Fast app; opened by the burger
+- Preferences: an overlay inside `Main` (`settings-open`, snapshot page 1), like every Fast app; opened by the gear button
   button, the tray, `--prefs` or the `prefs` socket command (`App::open_prefs` shows the popup first when hidden). Every
   change applies and is saved at once, the only button is Close: `x11::Handle::set_hotkey` grabs the new key first and
   only then lets go of the old one (a taken key keeps the old shortcut, `error` 2), `max_items` is a SpinBox 10 to 5000

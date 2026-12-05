@@ -1,35 +1,35 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.evandro777.FastClipboard</id>
-  <name>FastClipboard</name>
-  <summary>Light and fast clipboard history</summary>
-  <metadata_license>FSFAP</metadata_license>
-  <project_license>GPL-3.0-or-later</project_license>
-  <developer id="io.github.evandro777">
-    <name translatable="no">evandro777</name>
-  </developer>
-  <url type="homepage">https://github.com/evandro777/FastClipboard</url>
-  <description>
-    <p>FastClipboard keeps a history of what you copy (text, HTML and images) and brings it back with a global hotkey. Search the history, press Enter to paste, or Alt+Enter for plain text, text transforms and OCR of copied images.</p>
-    <p>It starts fast and uses little memory. X11 only for now.</p>
-  </description>
-  <launchable type="desktop-id">io.github.evandro777.FastClipboard.desktop</launchable>
-  <content_rating type="oars-1.1"/>
-  <releases>
-    <release version="0.2.0" date="2026-11-22">
-      <description>
-        <p>Options menu is now Alt+Enter</p>
-        <p>Improments in performance and memory</p>
-        <p>UI polish (family kit v10)</p>
-        <p>Build and packaging: Slint 1.18 → 1.19 and MSRV 1.92 → 1.95</p>
-      </description>
-    </release>
-    <release version="0.1.10" date="2026-11-12">
-      <description>
-        <p>Change delete hotkey to: SHIFT + delete</p>
-        <p>Name change: FastPaste to FastClipboard</p>
-        <p>Move preferences into the popup, add theme setting, harden instance/OCR/images</p>
-      </description>
-    </release>
-  </releases>
+    <id>io.github.evandro777.FastClipboard</id>
+    <name>FastClipboard</name>
+    <summary>Light and fast clipboard history</summary>
+    <metadata_license>FSFAP</metadata_license>
+    <project_license>GPL-3.0-or-later</project_license>
+    <developer id="io.github.evandro777">
+        <name translatable="no">evandro777</name>
+    </developer>
+    <url type="homepage">https://github.com/evandro777/FastClipboard</url>
+    <description>
+        <p>FastClipboard keeps a history of what you copy (text, HTML and images) and brings it back with a global hotkey. Search the history, press Enter to paste, or Alt+Enter for plain text, text transforms and OCR of copied images.</p>
+        <p>It starts fast and uses little memory. X11 only for now.</p>
+    </description>
+    <launchable type="desktop-id">io.github.evandro777.FastClipboard.desktop</launchable>
+    <content_rating type="oars-1.1"/>
+    <releases>
+        <release version="0.2.0" date="2026-11-22">
+            <description>
+                <p>Options menu is now Alt+Enter</p>
+                <p>Improments in performance and memory</p>
+                <p>UI polish (family kit v10)</p>
+                <p>Build and packaging: Slint 1.18 → 1.19 and MSRV 1.92 → 1.95</p>
+            </description>
+        </release>
+        <release version="0.1.10" date="2026-11-12">
+            <description>
+                <p>Change delete hotkey to: SHIFT + delete</p>
+                <p>Name change: FastPaste to FastClipboard</p>
+                <p>Move preferences into the popup, add theme setting, harden instance/OCR/images</p>
+            </description>
+        </release>
+    </releases>
 </component>
