@@ -59,7 +59,7 @@ A minimal CopyQ-like clipboard history for X11: a background process records tex
   nothing in xed) and Alt shortcuts as Ctrl+Alt+V. Alt+letter shortcuts were dropped for this menu.
 - Preferences: an overlay inside `Main` (`settings-open`, snapshot page 1), like every Fast app; opened by the gear button
   button, the tray, `--prefs` or the `prefs` socket command (`App::open_prefs` shows the popup first when hidden). Every
-  change applies and is saved at once, the only button is Close: `x11::Handle::set_hotkey` grabs the new key first and
+  change applies and is saved at once, there is no OK or Apply: `x11::Handle::set_hotkey` grabs the new key first and
   only then lets go of the old one (a taken key keeps the old shortcut, `error` 2), `max_items` is a SpinBox 10 to 5000
   and an `AtomicUsize` read by the copy threads, and the language is switched with `select_bundled_translation` plus new
   tray labels. The shortcut is typed as keys (`keys` FocusScope, `record-key`; layout-independent through
@@ -171,8 +171,7 @@ Work on branches, PRs to `master`. CI: `ci.yml` (fmt, clippy, tests, MSRV, metai
 ## Flatpak
 
 App id `io.github.evandro777.FastClipboard`; `flatpak/build.sh --devel` installs `...FastClipboard.Devel` next to a release. Needs `flatpak-builder` and
-`org.freedesktop.Sdk//26.08` + `org.freedesktop.Sdk.Extension.rust-stable//26.08`. **Not built or run yet**: verify the tray, hotkey, paste and the
-socket inside the sandbox first.
+`org.freedesktop.Sdk//26.08` + `org.freedesktop.Sdk.Extension.rust-stable//26.08`. The owner uses the Flatpak build.
 
 - Permissions: `--share=ipc`, `--socket=x11` (X11 has no sandbox, so XFixes/XGrabKey/XTest work as on the host) and
   `--talk-name=org.kde.StatusNotifierWatcher`. Nothing else; keep it that way.
@@ -190,4 +189,4 @@ socket inside the sandbox first.
 
 ## Open items
 
-- Not done: Wayland, image formats other than PNG, a first real Flatpak build and run.
+- Not done: Wayland, image formats other than PNG.

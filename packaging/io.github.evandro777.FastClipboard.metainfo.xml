@@ -16,6 +16,17 @@
     <launchable type="desktop-id">io.github.evandro777.FastClipboard.desktop</launchable>
     <content_rating type="oars-1.1"/>
     <releases>
+        <release version="1.0.0" date="2026-12-08">
+            <description>
+                <p>First stable release</p>
+                <p>Each entry shows how long ago it was copied or picked</p>
+                <p>The Alt+Enter menu keeps Original and Plain text (OCR on images); Trim, UPPER CASE, lower case and One line were removed</p>
+                <p>Picking an entry as plain text now moves it to the top</p>
+                <p>Starting the app again brings its window over from another workspace</p>
+                <p>Fixed the selected row leaving the view when moving with the arrow keys</p>
+                <p>Very large images are no longer sent to OCR</p>
+                <p>UI polish: gear button, tooltips and softer borders</p>            </description>
+        </release>
         <release version="0.2.0" date="2026-11-22">
             <description>
                 <p>Options menu is now Alt+Enter</p>

@@ -40,7 +40,7 @@ Page: <https://evandro777.github.io/FastClipboard/>
 
 ## Status
 
-Early pilot. Works on **X11** (tested on Cinnamon). There is no Wayland support: it does not allow a global shortcut or watching the clipboard from a background app.
+Stable. Works on **X11** (tested on Cinnamon). There is no Wayland support: it does not allow a global shortcut or watching the clipboard from a background app.
 
 The tray icon needs a StatusNotifier host (Cinnamon, KDE and GNOME with the AppIndicator extension have one). Without one the app prints a message and keeps working, only without the icon.
 
