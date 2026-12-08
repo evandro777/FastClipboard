@@ -200,6 +200,9 @@ pub fn extract(png: &[u8], lang: &str) -> Result<String, String> {
     if !valid_lang(lang) {
         return Err(format!("ocr_lang \"{lang}\" is not like \"eng+por\""));
     }
+    if !crate::images::size(png).is_some_and(|(w, h)| crate::images::within_ocr_limits(w, h)) {
+        return Err("image is too large for OCR".into());
+    }
     let (out, written) = run(tesseract().args(["stdin", "stdout", "-l", lang]), png, TIMEOUT)
         .map_err(|e| format!("cannot run tesseract (is it installed?): {e}"))?;
     if !out.status.success() {
@@ -219,7 +222,8 @@ pub fn extract(png: &[u8], lang: &str) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Status, classify, pick_langs, run, valid_lang};
+    use super::{Status, classify, extract, pick_langs, run, valid_lang};
+    use png::{BitDepth, ColorType, Encoder};
     use std::{io::ErrorKind, process::Command, time::Duration};
 
     #[test]
@@ -227,6 +231,17 @@ mod tests {
         let (out, written) = run(&mut Command::new("cat"), b"hello", Duration::from_secs(10)).unwrap();
         assert!(out.status.success() && written.is_ok());
         assert_eq!(out.stdout, b"hello");
+    }
+
+    #[test]
+    fn extract_rejects_oversized_png_before_starting_tesseract() {
+        let mut png = Vec::new();
+        let mut encoder = Encoder::new(&mut png, 7000, 7000);
+        encoder.set_color(ColorType::Grayscale);
+        encoder.set_depth(BitDepth::Eight);
+        drop(encoder.write_header().unwrap());
+
+        assert_eq!(extract(&png, "eng").unwrap_err(), "image is too large for OCR");
     }
 
     #[test]

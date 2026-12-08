@@ -10,6 +10,8 @@ use slint::{Rgba8Pixel, SharedPixelBuffer};
 /// stored and pasted, they just show no thumbnail.
 const MAX_THUMB_SOURCE_PIXELS: u64 = 40_000_000;
 const MAX_THUMB_SIDE: u32 = 16384;
+const MAX_OCR_SOURCE_PIXELS: u64 = 20_000_000;
+const MAX_OCR_SIDE: u32 = 8192;
 /// The thumbnail is fitted into this box. The list shows it at half size, so it stays sharp on HiDPI screens.
 const THUMB_BOX: (u32, u32) = (192, 96);
 
@@ -18,6 +20,11 @@ pub fn size(png: &[u8]) -> Option<(u32, u32)> {
     let reader = Decoder::new(Cursor::new(png)).read_info().ok()?;
     let info = reader.info();
     Some((info.width, info.height))
+}
+
+/// Bounds work before handing a compressed image to a full-image OCR decoder.
+pub fn within_ocr_limits(w: u32, h: u32) -> bool {
+    w > 0 && h > 0 && u64::from(w) * u64::from(h) <= MAX_OCR_SOURCE_PIXELS && w.max(h) <= MAX_OCR_SIDE
 }
 
 /// The whole image as RGBA, 8 bits per channel.
@@ -276,6 +283,9 @@ mod tests {
             png
         };
         assert_eq!(thumbnail(&wide), Thumb::Skipped);
+        assert!(!within_ocr_limits(7000, 7000));
+        assert!(!within_ocr_limits(MAX_OCR_SIDE + 1, 1));
+        assert!(within_ocr_limits(4000, 4000));
         // Every source position maps to a cell, in order, and every cell gets at least one.
         let map = cell_map(500, 192);
         assert!(map.windows(2).all(|p| p[1] == p[0] || p[1] == p[0] + 1));

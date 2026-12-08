@@ -59,6 +59,22 @@ enum Payload {
     Image(Vec<u8>),
 }
 
+fn picked_payload(history: &mut History, idx: usize, plain: bool) -> Option<Payload> {
+    let item = history.items().get(idx)?.clone();
+    let payload = match &item.image {
+        Some(image) => match history.read_png(&image.id) {
+            Some(png) => Payload::Image(png),
+            None => {
+                eprintln!("the file of image {} is missing", image.id);
+                return None;
+            }
+        },
+        None => Payload::Text(item.text, if plain { None } else { item.html }),
+    };
+    history.move_to_top(idx);
+    Some(payload)
+}
+
 /// What the popup lists: `rows` are indexes into the history, in display order.
 #[derive(Default)]
 struct View {
@@ -711,22 +727,10 @@ impl App {
             let Some(idx) = self.resolve_row(&h, row) else {
                 return;
             };
-            let item = h.items()[idx].clone();
-            let payload = match &item.image {
-                Some(image) => match h.read_png(&image.id) {
-                    Some(png) => Payload::Image(png),
-                    None => {
-                        eprintln!("the file of image {} is missing", image.id);
-                        return;
-                    }
-                },
-                None => Payload::Text(item.text, if plain { None } else { item.html }),
+            let Some(payload) = picked_payload(&mut h, idx, plain) else {
+                return;
             };
-            if !plain || matches!(payload, Payload::Image(_)) {
-                // Moves the pick to the top, like a fresh copy.
-                h.move_to_top(idx);
-                h.save();
-            }
+            h.save();
             payload
         };
         self.paste_payload(payload);
@@ -1045,7 +1049,9 @@ fn one_line(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{THEMES, View, one_line, resolve, shortcut_from_key, shown_hotkey, theme_index};
+    use super::{
+        Payload, THEMES, View, one_line, picked_payload, resolve, shortcut_from_key, shown_hotkey, theme_index,
+    };
     use fastclipboard_core::history::History;
 
     #[test]
@@ -1077,6 +1083,20 @@ mod tests {
         assert_eq!(resolve(&view, &h, -1), None);
         h.push("b".into(), None, 10); // a copy while the popup is open: row 0 is now another item
         assert_eq!(resolve(&view, &h, 0), None);
+    }
+
+    #[test]
+    fn picking_plain_text_drops_html_and_moves_the_item_to_the_top() {
+        let mut history = History::default();
+        history.push("picked".into(), Some("<b>picked</b>".into()), 10);
+        history.push("newer".into(), None, 10);
+        let picked_at = history.items()[1].copied_at;
+
+        let payload = picked_payload(&mut history, 1, true).unwrap();
+
+        assert!(matches!(payload, Payload::Text(text, None) if text == "picked"));
+        assert_eq!(history.items()[0].text, "picked");
+        assert!(history.items()[0].copied_at >= picked_at);
     }
 
     #[test]
