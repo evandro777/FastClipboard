@@ -1,7 +1,11 @@
 //! Clipboard history: newest first, deduplicated, capped, saved as one TOML file next to the settings.
 //! Images are not in that file: each PNG (and its small thumbnail) is a file in `images/`, and the entry only points
 //! at it, so the TOML stays small and the list never has to hold pixels.
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::PathBuf,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 use serde::{Deserialize, Serialize};
 
@@ -38,6 +42,14 @@ pub struct Item {
     pub html: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image: Option<Image>,
+    /// Unix seconds of the last copy or pick; 0 when unknown (entries saved by older versions).
+    #[serde(default)]
+    pub copied_at: u64,
+}
+
+/// Unix seconds; 0 ("unknown") when the clock is before 1970.
+pub fn now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -167,6 +179,7 @@ impl History {
                 text,
                 html,
                 image: None,
+                copied_at: now(),
             },
         );
         self.rev += 1;
@@ -202,6 +215,7 @@ impl History {
                 text: String::new(),
                 html: None,
                 image: Some(image),
+                copied_at: now(),
             },
         );
         self.rev += 1;
@@ -277,7 +291,8 @@ impl History {
 
     pub fn move_to_top(&mut self, idx: usize) {
         if idx < self.items.len() {
-            let item = self.items.remove(idx);
+            let mut item = self.items.remove(idx);
+            item.copied_at = now();
             self.items.insert(0, item);
             self.rev += 1;
         }
@@ -410,6 +425,7 @@ mod tests {
                     text: format!("{i}{big}"),
                     html: None,
                     image: None,
+                    copied_at: 0,
                 })
                 .collect(),
             ..Default::default()
@@ -430,6 +446,7 @@ mod tests {
                 bytes: MAX_IMAGE_BYTES as u32,
                 thumb: false,
             }),
+            copied_at: 0,
         };
         let mut h = History {
             items: (0..200).map(image).collect(),
@@ -456,6 +473,7 @@ mod tests {
         // `pinned` was written by earlier versions.
         let h: History = toml::from_str("[[items]]\ntext = \"x\"\npinned = true").unwrap();
         assert_eq!(texts(&h), ["x"]);
+        assert_eq!(h.items()[0].copied_at, 0);
         assert!(toml::from_str::<History>("").unwrap().items().is_empty());
     }
 
@@ -530,6 +548,28 @@ mod tests {
         let (mut img, dir) = with_temp_dir();
         img.push_image(b"png", None, (1, 1), 10);
         assert_ne!(img.rev(), 0);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn copy_and_pick_stamp_the_time() {
+        let mut h = History::default();
+        h.push("a".into(), None, 10);
+        h.push("b".into(), None, 10);
+        assert_ne!(h.items()[1].copied_at, 0);
+        h.items[1].copied_at = 1; // the clock has one-second resolution, so fake an old entry
+        h.move_to_top(1);
+        assert!(h.items()[0].copied_at > 1);
+    }
+
+    #[test]
+    fn the_time_survives_a_save_next_to_an_image_table() {
+        let (mut h, dir) = with_temp_dir();
+        h.push("text".into(), None, 10);
+        h.push_image(b"png", None, (1, 1), 10);
+        let loaded: History = toml::from_str(&toml::to_string(&h).unwrap()).unwrap();
+        assert_eq!(loaded.items(), h.items());
+        assert!(loaded.items().iter().all(|i| i.copied_at > 0));
         let _ = fs::remove_dir_all(dir);
     }
 

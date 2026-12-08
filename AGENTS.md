@@ -9,7 +9,8 @@ A **light and fast** Linux desktop app in Rust + Slint. Priorities: fast start, 
 A minimal CopyQ-like clipboard history for X11: a background process records text and HTML copies, a global hotkey
 (default Ctrl+Alt+V) opens a popup to search and paste, Alt+Enter opens an options menu (plain text, OCR on images).
 
-- `crates/core/src/history.rs`: the list (dedupe, cap, search, `history.toml`). Whole-file rewrite per copy (500 items cap).
+- `crates/core/src/history.rs`: the list (dedupe, cap, search, `history.toml`). Whole-file rewrite per copy (500 items cap). `Item::copied_at` (Unix seconds, 0 = unknown) is
+  set by a copy and refreshed by `move_to_top` (a pick); rows show its age (`Tr.ago`), recomputed on each `refresh`.
 - `crates/app/src/x11.rs`: one thread with the XFixes watcher, hotkey grab and clipboard serving; `x11::Handle` (shared
   connection) is what the UI thread uses: clipboard ownership, focus hand-over, `paste`.
 - `crates/app/src/app.rs`: list state and the popup lifecycle (the popup is created hidden and shown by the hotkey).

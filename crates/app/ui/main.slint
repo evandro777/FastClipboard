@@ -5,12 +5,20 @@ import { AlertIcon, MenuButton, SearchBox } from "controls.slint";
 
 // `thumb` is only meaningful when `has-thumb` is set (an image entry whose thumbnail could be made). Image rows are
 // taller than text rows, so Rust gives each row its `height`.
-export struct Row { text: string, thumb: image, has-thumb: bool, is-image: bool, height: length }
+export struct Row { text: string, thumb: image, has-thumb: bool, is-image: bool, height: length, when: string }
 
 // Strings built in Rust (the tray menu, the label of an image entry) go through this global so they are translated
 // like the ones in the UI.
 export global Tr {
     public pure function image(width: int, height: int, kb: int) -> string { return @tr("Image {}×{} · {} KB", width, height, kb); }
+    // Age of an entry; negative means unknown. Short units, so no plural forms.
+    public pure function ago(secs: int) -> string {
+        return secs < 0 ? ""
+            : secs < 60 ? @tr("now")
+            : secs < 3600 ? @tr("{} min", floor(secs / 60))
+            : secs < 86400 ? @tr("{} h", floor(secs / 3600))
+            : @tr("{} d", floor(secs / 86400));
+    }
     public pure function open() -> string { return @tr("Open"); }
     public pure function preferences() -> string { return @tr("Preferences…"); }
     public pure function quit() -> string { return @tr("Quit"); }
@@ -313,6 +321,16 @@ export component Main inherits Window {
                             color: Palette.foreground;
                             overflow: elide;
                             vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        if row.when != "": Text {
+                            text: row.when;
+                            color: Family.muted;
+                            font-size: Family.caption;
+                            horizontal-alignment: right;
+                            vertical-alignment: center;
+                            horizontal-stretch: 0;
+                            min-width: self.preferred-width;
                         }
                     }
                     row-touch := TouchArea {

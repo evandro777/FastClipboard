@@ -16,6 +16,7 @@ Page: <https://evandro777.github.io/FastClipboard/>
 ## Features
 
 - History of text, HTML and **images** (PNG, up to 8 MB), deduplicated, up to 500 entries; search as you type (all words must match, case-insensitive)
+- Each entry shows how long ago it was last copied or picked from the list (`now`, `5 min`, `3 h`, `2 d`)
 - Size limits: all text together is capped at 4 MiB and all images together at 1 GiB, and the oldest entries go first. A copy skipped for size is reported on stderr
 - Images show as a thumbnail with their size; Enter pastes the original PNG. Plain text pastes text only (it does not change the stored entry)
 - Keyboard first: run it once and press **Ctrl+Alt+V**; `Alt+Enter` (or right click) opens the options menu for plain text and OCR

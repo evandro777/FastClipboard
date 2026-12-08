@@ -166,3 +166,19 @@ msgstr "Abrir"
 msgctxt "Tr"
 msgid "Quit"
 msgstr "Sair"
+
+msgctxt "Tr"
+msgid "now"
+msgstr "agora"
+
+msgctxt "Tr"
+msgid "{} min"
+msgstr "{} min"
+
+msgctxt "Tr"
+msgid "{} h"
+msgstr "{} h"
+
+msgctxt "Tr"
+msgid "{} d"
+msgstr "{} d"

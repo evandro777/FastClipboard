@@ -101,8 +101,11 @@ pub fn apply(ui: &Main, mode: usize) {
                 ..Default::default()
             },
         })
-        .map(|mut row| {
+        .enumerate()
+        .map(|(i, mut row)| {
             row.height = if row.has_thumb { 74.0 } else { 38.0 };
+            // Every unit, plus one unknown age (entries saved by older versions).
+            row.when = tr.invoke_ago([30, 300, 7200, 90_000, 3_000_000, -1][i % 6]);
             row
         })
         .collect();

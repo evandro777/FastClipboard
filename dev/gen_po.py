@@ -81,6 +81,10 @@ T = [
     ("Tr", "Image {}×{} · {} KB", ["Imagem {}×{} · {} KB"]),
     ("Tr", "Open", ["Abrir"]),
     ("Tr", "Quit", ["Sair"]),
+    ("Tr", "now", ["agora"]),
+    ("Tr", "{} min", ["{} min"]),
+    ("Tr", "{} h", ["{} h"]),
+    ("Tr", "{} d", ["{} d"]),
 ]
 
 q = lambda s: '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'

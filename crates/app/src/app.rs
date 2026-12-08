@@ -12,7 +12,7 @@ use std::{
 };
 
 use fastclipboard_core::{
-    history::History,
+    history::{self, History},
     settings::{MAX_ITEMS_RANGE, MIN_SIZE, Settings},
 };
 use slint::{
@@ -639,7 +639,10 @@ impl App {
             let entries: Vec<_> = v
                 .rows
                 .iter()
-                .map(|&i| (one_line(&h.items()[i].text), h.items()[i].image.clone()))
+                .map(|&i| {
+                    let item = &h.items()[i];
+                    (one_line(&item.text), item.image.clone(), item.copied_at)
+                })
                 .collect();
             (entries, total - v.rows.len())
         };
@@ -647,9 +650,10 @@ impl App {
         let tr = ui.global::<Tr>();
         let mut old_thumbs = self.thumbs.take();
         let mut thumbs = HashMap::new();
+        let now = history::now();
         let rows: Vec<Row> = entries
             .into_iter()
-            .map(|(text, image)| {
+            .map(|(text, image, copied_at)| {
                 let mut row = match image {
                     // The label and the tiny stored thumbnail: a full screenshot is never decoded for the list.
                     Some(im) => {
@@ -675,6 +679,12 @@ impl App {
                     },
                 };
                 row.height = if row.has_thumb { IMAGE_ROW } else { TEXT_ROW };
+                // A clock set back reads as "now".
+                let age = match copied_at {
+                    0 => -1,
+                    t => i32::try_from(now.saturating_sub(t)).unwrap_or(i32::MAX),
+                };
+                row.when = tr.invoke_ago(age);
                 row
             })
             .collect();
