@@ -4,8 +4,8 @@ import { AboutCard, PrefRow } from "about.slint";
 import { AlertIcon, MenuButton, SearchBox } from "controls.slint";
 
 // `thumb` is only meaningful when `has-thumb` is set (an image entry whose thumbnail could be made). Image rows are
-// taller than text rows, so Rust gives each row its `height` and the `top` offset in the list (for scrolling to it).
-export struct Row { text: string, thumb: image, has-thumb: bool, is-image: bool, top: length, height: length }
+// taller than text rows, so Rust gives each row its `height`.
+export struct Row { text: string, thumb: image, has-thumb: bool, is-image: bool, height: length }
 
 // Strings built in Rust (the tray menu, the label of an image entry) go through this global so they are translated
 // like the ones in the UI.
@@ -128,13 +128,12 @@ export component Main inherits Window {
             root.show-more();
         }
         root.current = Math.max(0, Math.min(root.rows.length - 1, i));
-        // Keep the selected row inside the viewport when moving with the arrow keys.
-        if (root.rows[root.current].top + list.content-y < 0) {
-            list.content-y = -root.rows[root.current].top;
-        } else if (root.rows[root.current].top + root.rows[root.current].height + list.content-y > list.visible-height) {
-            list.content-y = list.visible-height - root.rows[root.current].top - root.rows[root.current].height;
-        }
+        // Not by hand: the ListView only estimates where the rows it has not built are.
+        list.ensure-row-visible(root.current, ScrollBehavior.instant);
     }
+
+    // Where the selected row is inside the list, reported by the row itself (for placing the options menu).
+    property <length> current-y;
 
     // A normal managed window: frameless or always-on-top ones did not get keyboard focus from the WM.
     title: "FastClipboard";
@@ -284,6 +283,9 @@ export component Main inherits Window {
                         y: (parent.height - self.height) / 2;
                         border-radius: 1.5px;
                         background: Palette.accent-background;
+                        property <length> row-y: parent.y + list.content-y;
+                        init => { root.current-y = self.row-y; }
+                        changed row-y => { root.current-y = self.row-y; }
                     }
                     HorizontalLayout {
                         padding-left: 10px;
@@ -339,7 +341,7 @@ export component Main inherits Window {
             width: 240px;
             x: (parent.width - self.width) / 2;
             // Just under the row it acts on; above it when it does not fit below; always inside the window.
-            property <length> row-top: list.y + root.rows[root.current].top + list.content-y;
+            property <length> row-top: list.y + root.current-y;
             property <length> below: self.row-top + root.rows[root.current].height + 2px;
             y: max(4px, min(parent.height - self.height - 4px,
                 self.below + self.height + 4px <= parent.height ? self.below : self.row-top - self.height - 2px));

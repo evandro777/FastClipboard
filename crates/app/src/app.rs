@@ -645,7 +645,6 @@ impl App {
         };
         let ui = self.ui();
         let tr = ui.global::<Tr>();
-        let mut top = 0.0;
         let mut old_thumbs = self.thumbs.take();
         let mut thumbs = HashMap::new();
         let rows: Vec<Row> = entries
@@ -675,9 +674,7 @@ impl App {
                         ..Default::default()
                     },
                 };
-                row.top = top;
                 row.height = if row.has_thumb { IMAGE_ROW } else { TEXT_ROW };
-                top += row.height;
                 row
             })
             .collect();

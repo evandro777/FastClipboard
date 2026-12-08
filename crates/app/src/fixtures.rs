@@ -84,7 +84,6 @@ fn fake_thumbnail() -> Image {
 pub fn apply(ui: &Main, mode: usize) {
     let count = [0, 1, 12][mode];
     let tr = ui.global::<Tr>();
-    let mut top = 0.0;
     let rows: Vec<Row> = TEXTS
         .iter()
         .take(count)
@@ -103,9 +102,7 @@ pub fn apply(ui: &Main, mode: usize) {
             },
         })
         .map(|mut row| {
-            row.top = top;
             row.height = if row.has_thumb { 74.0 } else { 38.0 };
-            top += row.height;
             row
         })
         .collect();
