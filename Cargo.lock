@@ -1001,7 +1001,7 @@ dependencies = [
 
 [[package]]
 name = "fastclipboard"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "ashpd",
  "async-io",
@@ -1019,7 +1019,7 @@ dependencies = [
 
 [[package]]
 name = "fastclipboard-core"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "serde",
  "toml",

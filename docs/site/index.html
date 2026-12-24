@@ -41,10 +41,12 @@
   <header>
     <h1>FastClipboard</h1>
     <p class="tag">A clipboard history for Linux that is light and fast.</p>
-    <p>Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd>, search, press <kbd>Enter</kbd>.</p>
+    <p>Open FastClipboard with a shortcut, search, then press <kbd>Enter</kbd> to pick an entry.</p>
     <p><a href="https://github.com/evandro777/FastClipboard">GitHub</a> ·
        <a href="https://github.com/evandro777/FastClipboard/releases">Releases</a></p>
-    <p class="callout"><b>X11 only for now.</b> Tested on Linux Mint Cinnamon. Wayland does not allow a global shortcut or clipboard watching.</p>
+    <p class="callout"><b>X11 and Wayland.</b> On X11, the default shortcut is <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd>.
+       On Wayland, use <b>Copy command</b> in Preferences to set up a desktop shortcut. Clipboard history and automatic paste
+       depend on the compositor and permissions.</p>
   </header>
 
   <div class="shots">
@@ -53,8 +55,8 @@
   </div>
 
   <h2>What it does</h2>
-  <p>A background process records what you copy. The shortcut opens a popup on the mouse pointer; the pick is pasted into
-     the app you were using. Written in Rust with Slint, software rendering only, no async runtime.</p>
+  <p>A background process records what you copy. Choosing an entry restores it to the clipboard and pastes it when
+     automatic paste is available and enabled. Written in Rust with Slint and software rendering.</p>
   <div class="grid">
     <div class="card"><b>History</b><span>Text, HTML and images, deduplicated, up to 500 entries.</span></div>
     <div class="card"><b>Search</b><span>Type to filter the history as you go.</span></div>

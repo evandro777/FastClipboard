@@ -10,12 +10,21 @@
     </developer>
     <url type="homepage">https://github.com/evandro777/FastClipboard</url>
     <description>
-        <p>FastClipboard keeps a history of what you copy (text, HTML and images) and brings it back with a global hotkey. Search the history, press Enter to paste, or Alt+Enter for plain text and OCR of copied images.</p>
-        <p>It starts fast and uses little memory. X11 only for now.</p>
+        <p>FastClipboard keeps a history of what you copy (text, HTML and PNG images). Search the history, press Enter to paste, or Alt+Enter for plain text and OCR of copied images.</p>
+        <p>It starts fast and uses little memory. On X11, open it with the built-in hotkey. On Wayland, use a desktop shortcut. Clipboard history and automatic paste depend on the compositor and permissions.</p>
     </description>
     <launchable type="desktop-id">io.github.evandro777.FastClipboard.desktop</launchable>
     <content_rating type="oars-1.1"/>
     <releases>
+        <release version="1.1.0" date="2026-12-24">
+            <description>
+                <ul>
+                    <li>Added Wayland clipboard history for text, HTML and PNG through compositor data control, with Clipboard portal and XWayland fallbacks.</li>
+                    <li>Wayland Preferences can copy the command for a desktop shortcut and show the active clipboard backend and keyboard permission status.</li>
+                    <li>Automatic paste can be turned off in Preferences. On Wayland, paste manually when keyboard permission is unavailable.</li>
+                </ul>
+            </description>
+        </release>
         <release version="1.0.0" date="2026-12-08">
             <description>
                 <p>First stable release</p>

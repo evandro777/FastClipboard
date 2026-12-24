@@ -31,7 +31,7 @@ Notes for the maintainer. Flathub reviews each new app, and its rules matter her
       single-instance socket and Start at login (Background portal) inside the sandbox. **Not yet verified.**
 - [ ] `cargo-sources.json` generated and builds offline.
 - [ ] Hand-written Flathub manifest, with the AI disclosure in the PR text.
-- [ ] Decide what to say about Wayland: it is X11 only.
+- [ ] Document Wayland shortcut setup and compositor and permission requirements.
 
 ## Until then
 
