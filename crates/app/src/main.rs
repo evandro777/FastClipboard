@@ -9,7 +9,9 @@ mod fixtures;
 mod images;
 mod instance;
 mod ocr;
+mod portal;
 mod tray;
+mod wayland;
 mod x11;
 
 /// What this launch asks of a running instance: `--toggle` flips the popup, `--prefs` opens the preferences, a plain
@@ -23,6 +25,14 @@ pub fn command() -> &'static str {
     }
 }
 
+fn shortcut_command() -> Option<String> {
+    if let Ok(id) = std::env::var("FLATPAK_ID") {
+        return Some(format!("flatpak run {id} --toggle"));
+    }
+    let path = autostart::exe()?;
+    Some(format!("'{}' --toggle", path.replace('\'', "'\\''")))
+}
+
 fn main() {
     if std::env::args().skip(1).any(|a| a == "-V" || a == "--version") {
         return println!("fastclipboard {}", env!("CARGO_PKG_VERSION"));
@@ -32,9 +42,17 @@ fn main() {
         return;
     }
     // Forced so the 100 MB GL renderer is never pulled in by accident.
+    let wayland = fixtures::mode().is_none() && wayland::is_session();
+    let data_control = wayland && wayland::watcher().is_some();
+    let mut builder = slint::winit_030::winit::event_loop::EventLoop::with_user_event();
+    if fixtures::mode().is_some() || (!data_control && std::env::var_os("DISPLAY").is_some()) {
+        use slint::winit_030::winit::platform::x11::EventLoopBuilderExtX11;
+        builder.with_x11();
+    }
     slint::BackendSelector::new()
         .backend_name("winit".into())
         .renderer_name("software".into())
+        .with_winit_event_loop_builder(builder)
         .select()
         .expect("cannot start the Slint software renderer");
 
@@ -45,6 +63,9 @@ fn main() {
         Settings::load()
     };
     let ui = Main::new().unwrap();
+    if let Some(command) = shortcut_command() {
+        ui.set_shortcut_command(command.into());
+    }
     apply_language(&settings);
     ui.set_color_scheme_index(app::theme_index(&settings.theme));
     ui.window()
@@ -52,11 +73,14 @@ fn main() {
 
     // With fixtures (scripts/ui-snapshot.sh) the real history and clipboard are never touched.
     if let Some(mode) = fixtures::mode() {
+        if let Ok(theme) = std::env::var("FASTCLIPBOARD_THEME") {
+            ui.set_color_scheme_index(app::theme_index(&theme));
+        }
         fixtures::apply(&ui, mode);
         ui.show().unwrap();
         return slint::run_event_loop_until_quit().unwrap();
     }
-    app::run(ui, settings);
+    app::run(ui, settings, wayland, data_control);
 }
 
 /// Switches the UI language in place; one without a translation falls back to the English source strings.

@@ -230,7 +230,7 @@ fn is_terminal_class(class: &str) -> bool {
 }
 
 /// Firefox offers text/html as UTF-16LE with a BOM; everything else is UTF-8.
-fn decode_html(b: &[u8]) -> String {
+pub(crate) fn decode_html(b: &[u8]) -> String {
     if let [0xff, 0xfe, rest @ ..] = b {
         let units: Vec<u16> = rest.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
         return String::from_utf16_lossy(&units);
@@ -621,23 +621,27 @@ impl Daemon {
 
 impl Handle {
     /// Becomes the clipboard owner with this content. Synchronous, so a paste right after it sees the new content.
-    pub fn set_clipboard(&self, text: String, html: Option<String>) {
-        self.own_clipboard(Content { text, html, png: None });
+    pub fn set_clipboard(&self, text: String, html: Option<String>) -> bool {
+        self.own_clipboard(Content { text, html, png: None })
     }
 
     /// Same for an image copy: only `image/png` is offered.
-    pub fn set_clipboard_image(&self, png: Vec<u8>) {
+    pub fn set_clipboard_image(&self, png: Vec<u8>) -> bool {
         self.own_clipboard(Content {
             text: String::new(),
             html: None,
             png: Some(png),
-        });
+        })
     }
 
-    fn own_clipboard(&self, content: Content) {
+    fn own_clipboard(&self, content: Content) -> bool {
         *self.own.lock().unwrap() = Some(content);
         let _ = self.conn.set_selection_owner(self.win, self.a.clipboard, CURRENT_TIME);
-        let _ = self.conn.flush();
+        self.conn
+            .get_selection_owner(self.a.clipboard)
+            .ok()
+            .and_then(|cookie| cookie.reply().ok())
+            .is_some_and(|reply| reply.owner == self.win)
     }
 
     /// The window manager's currently active top-level window.

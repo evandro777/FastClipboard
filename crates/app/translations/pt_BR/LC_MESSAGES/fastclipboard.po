@@ -20,6 +20,10 @@ msgid "Enter paste · Alt+Enter options · PgUp/PgDn page · Shift+Del delete"
 msgstr "Enter colar · Alt+Enter opções · PgUp/PgDn página · Shift+Del excluir"
 
 msgctxt "Main"
+msgid "Enter copy · Alt+Enter options · PgUp/PgDn page · Shift+Del delete"
+msgstr "Enter copiar · Alt+Enter opções · PgUp/PgDn página · Shift+Del excluir"
+
+msgctxt "Main"
 msgid "Original"
 msgstr "Original"
 
@@ -50,6 +54,62 @@ msgstr "Escuro"
 msgctxt "Main"
 msgid "Shortcut"
 msgstr "Atalho"
+
+msgctxt "Main"
+msgid "Automatic paste"
+msgstr "Colar automaticamente"
+
+msgctxt "Main"
+msgid "Set your shortcut in your desktop settings using this command."
+msgstr "Use este comando para configurar o atalho nas configurações do sistema."
+
+msgctxt "Main"
+msgid "Copy command"
+msgstr "Copiar comando"
+
+msgctxt "Main"
+msgid "Clipboard: Wayland data-control"
+msgstr "Área de transferência: Wayland data-control"
+
+msgctxt "Main"
+msgid "Clipboard: desktop portal"
+msgstr "Área de transferência: portal do sistema"
+
+msgctxt "Main"
+msgid "Clipboard: XWayland compatibility"
+msgstr "Área de transferência: compatibilidade XWayland"
+
+msgctxt "Main"
+msgid "Clipboard monitoring unavailable"
+msgstr "Monitoramento da área de transferência indisponível"
+
+msgctxt "Main"
+msgid "Keyboard permission granted"
+msgstr "Permissão de teclado concedida"
+
+msgctxt "Main"
+msgid "Waiting for desktop permission"
+msgstr "Aguardando permissão do sistema"
+
+msgctxt "Main"
+msgid "Desktop permission required"
+msgstr "Permissão do sistema necessária"
+
+msgctxt "Main"
+msgid "Desktop permission denied or revoked"
+msgstr "Permissão do sistema negada ou revogada"
+
+msgctxt "Main"
+msgid "Automatic paste unavailable; paste manually."
+msgstr "Colagem automática indisponível; cole manualmente."
+
+msgctxt "Main"
+msgid "Request permission"
+msgstr "Solicitar permissão"
+
+msgctxt "Main"
+msgid "Clipboard portal permission not granted."
+msgstr "Permissão do portal da área de transferência não concedida."
 
 msgctxt "Main"
 msgid "Entries kept"

@@ -77,6 +77,13 @@ export component Main inherits Window {
     // Index into `languages`; Rust maps it to the language code (LANGUAGES in app.rs, same order).
     in-out property <int> language;
     in-out property <bool> autostart;
+    in-out property <bool> auto-paste: true;
+    in-out property <bool> wayland;
+    in-out property <bool> x-shortcut: true;
+    in property <string> shortcut-command;
+    in-out property <bool> clipboard-permission-missing;
+    in-out property <int> clipboard-backend;
+    in-out property <int> portal-status;
     in property <string> version;
     // 0 none, 1 shortcut not valid, 2 shortcut taken.
     in-out property <int> error;
@@ -94,6 +101,22 @@ export component Main inherits Window {
     callback set-language(int);
     callback set-max-items(int);
     callback set-autostart(bool);
+    callback set-auto-paste(bool);
+    callback retry-portal();
+    public function copy-text(value: string) {
+        clipboard-text.text = value;
+        clipboard-text.select-all();
+        clipboard-text.copy();
+    }
+    public function confirm-copy() -> bool {
+        let expected = clipboard-text.text;
+        clipboard-text.text = "";
+        clipboard-text.paste();
+        let confirmed = clipboard-text.text == expected;
+        clipboard-text.text = "";
+        return confirmed;
+    }
+    clipboard-text := TextInput { visible: false; }
     callback clear-history();
     callback quit();
     callback open-url(string);
@@ -348,7 +371,9 @@ export component Main inherits Window {
             }
 
             Text {
-                text: @tr("Enter paste · Alt+Enter options · PgUp/PgDn page · Shift+Del delete");
+                text: root.auto-paste && (!root.wayland || root.portal-status == 3)
+                    ? @tr("Enter paste · Alt+Enter options · PgUp/PgDn page · Shift+Del delete")
+                    : @tr("Enter copy · Alt+Enter options · PgUp/PgDn page · Shift+Del delete");
                 color: Family.muted;
                 font-size: Family.caption;
                 overflow: elide;
@@ -433,6 +458,7 @@ export component Main inherits Window {
                             // `start`, or a card taller than its rows stretches every row (the fields grew to 36 px).
                             alignment: start;
                             spacing: Family.gap-l;
+                            padding-right: 10px;
                             // A row is the label on the left and the control on the right; a hint or an error goes right under its row.
                             PrefRow {
                                 label: @tr("Appearance");
@@ -463,7 +489,7 @@ export component Main inherits Window {
                             }
                             VerticalLayout {
                                 spacing: Family.gap-s;
-                                PrefRow {
+                                if root.x-shortcut && !root.wayland: PrefRow {
                                     label: @tr("Shortcut");
                                     Button {
                                         width: Family.control-width;
@@ -471,7 +497,16 @@ export component Main inherits Window {
                                         clicked => { root.held = [false, false, false, false]; root.recording-shortcut = true; keys.focus(); }
                                     }
                                 }
-                                if root.error == 1 || root.error == 2: HorizontalLayout {
+                                if root.wayland: Text {
+                                    text: @tr("Set your shortcut in your desktop settings using this command.");
+                                    wrap: word-wrap;
+                                    color: Family.muted;
+                                }
+                                if root.wayland && root.shortcut-command != "": Button {
+                                    text: @tr("Copy command");
+                                    clicked => { root.copy-text(root.shortcut-command); }
+                                }
+                                if root.x-shortcut && !root.wayland && (root.error == 1 || root.error == 2): HorizontalLayout {
                                     spacing: 6px;
                                     VerticalLayout { alignment: start; padding-top: 1px; AlertIcon { tone: Family.danger; } }
                                     Text {
@@ -481,6 +516,39 @@ export component Main inherits Window {
                                         text: root.error == 1 ? @tr("Use modifiers and one letter or digit, like Ctrl+Alt+V.")
                                             : @tr("That shortcut is already in use by another program.");
                                     }
+                                }
+                            }
+                            PrefRow {
+                                label: @tr("Automatic paste");
+                                Switch {
+                                    checked: root.auto-paste;
+                                    toggled => { root.set-auto-paste(self.checked); }
+                                }
+                            }
+                            if root.wayland: VerticalLayout {
+                                spacing: Family.gap-s;
+                                Text {
+                                    wrap: word-wrap;
+                                    text: root.clipboard-backend == 1 ? @tr("Clipboard: Wayland data-control")
+                                        : root.clipboard-backend == 2 ? @tr("Clipboard: desktop portal")
+                                        : root.clipboard-backend == 3 ? @tr("Clipboard: XWayland compatibility")
+                                        : @tr("Clipboard monitoring unavailable");
+                                }
+                                Text {
+                                    wrap: word-wrap;
+                                    text: root.portal-status == 3 ? @tr("Keyboard permission granted")
+                                        : root.portal-status == 2 ? @tr("Waiting for desktop permission")
+                                        : root.portal-status == 1 ? @tr("Desktop permission required")
+                                        : root.portal-status == 4 ? @tr("Desktop permission denied or revoked")
+                                        : @tr("Automatic paste unavailable; paste manually.");
+                                }
+                                if root.portal-status == 3 && root.clipboard-permission-missing: Text {
+                                    wrap: word-wrap;
+                                    text: @tr("Clipboard portal permission not granted.");
+                                }
+                                if root.portal-status == 1 || root.portal-status == 4 || (root.portal-status == 3 && root.clipboard-permission-missing): Button {
+                                    text: @tr("Request permission");
+                                    clicked => { root.retry-portal(); }
                                 }
                             }
                             PrefRow {

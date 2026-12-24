@@ -40,13 +40,18 @@ Page: <https://evandro777.github.io/FastClipboard/>
 
 ## Status
 
-Stable. Works on **X11** (tested on Cinnamon). There is no Wayland support: it does not allow a global shortcut or watching the clipboard from a background app.
+Works on **X11** (tested on Cinnamon). On **Wayland**, FastClipboard uses the compositor's data-control protocol when available, followed by the permission-based Clipboard portal and XWayland compatibility. The supported clipboard formats remain text, HTML and PNG. On current Cinnamon Wayland, use a desktop shortcut and paste manually when the RemoteDesktop portal is unavailable.
+
+Automatic paste is enabled by default and can be turned off in Preferences. Wayland requests keyboard permission through the RemoteDesktop portal, without screen sharing. Preferences shows the active clipboard backend, keyboard permission status and an option to retry permission. After a denied or revoked permission, paste manually using the restored clipboard.
+
+On systems without data-control, granted clipboard access or XWayland, background history is unavailable. An existing plain-text entry can still be copied from the focused native window.
 
 The tray icon needs a StatusNotifier host (Cinnamon, KDE and GNOME with the AppIndicator extension have one). Without one the app prints a message and keeps working, only without the icon.
 
 ## Keyboard shortcut
 
-- **Recommended: the built-in shortcut** (Preferences, default `Ctrl+Alt+V`). It is instant because FastClipboard stays in memory. On Cinnamon avoid combos with `Super`: while the menu opens on a bare `Super` tap, a quick `Super+key` never reaches FastClipboard (only holding the keys works).
+- **X11: the built-in shortcut** (Preferences, default `Ctrl+Alt+V`). It is instant because FastClipboard stays in memory. On Cinnamon avoid combos with `Super`: while the menu opens on a bare `Super` tap, a quick `Super+key` never reaches FastClipboard (only holding the keys works).
+- **Wayland:** In Preferences, click **Copy command** and paste it into a custom shortcut in your desktop's keyboard settings. The command targets the FastClipboard build you are running.
 - **Desktop shortcut** running `flatpak run io.github.evandro777.FastClipboard --toggle`: works, but `flatpak run` takes about 0.5 s, so the first keys you type land in the previous window.
 - **Fast desktop shortcut** (needs `socat`): it writes to the running instance's socket and starts the Flatpak only if nobody answers. Use `show` instead of `toggle` if the key should only open the popup.
 

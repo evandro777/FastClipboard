@@ -4,6 +4,7 @@
 
 - **Rust + Slint** with the winit backend and the **software renderer** (no GPU/GL context, which is where most of the memory of a toolkit app goes).
 - **X11 through `x11rb`**: one thread with the XFixes clipboard watcher, the `XGrabKey` global shortcut and the clipboard owner that serves a pick; XTEST Ctrl+V paste (Ctrl+Shift+V in terminals) and EWMH focus hand-over.
+- **Wayland** uses data-control for event-driven clipboard history, or the Clipboard portal when granted, with XWayland as a compatibility fallback. RemoteDesktop provides automatic paste with keyboard-only permission. Use **Copy command** in Preferences to set up a desktop shortcut.
 - **History** in `crates/core` (no UI code): deduplicated, capped, searched in memory, saved as one TOML file. Images are PNG files with a small thumbnail.
 - **Tray** as a StatusNotifierItem (`ksni`, without tokio), optional: the app runs without one.
 - **No async runtime.** Work runs in threads and is handed to the UI thread with `slint::invoke_from_event_loop`.
@@ -58,7 +59,7 @@ flatpak/build.sh --devel      # installs io.github.evandro777.FastClipboard.Deve
 flatpak run io.github.evandro777.FastClipboard.Devel
 ```
 
-`flatpak/build.sh` without `--devel` builds the real id; `--bundle` also writes `flatpak/fastclipboard.flatpak`. Crates are vendored into `flatpak/vendor` (git-ignored) because the sandboxed build has no network, and the build tree goes to `~/.cache/fastclipboard-flatpak` (set `FASTCLIPBOARD_FLATPAK_CACHE` to move it), so it stays out of the repository. The sandbox only gets the X11 socket, IPC and the tray's D-Bus name. Settings live in `~/.var/app/io.github.evandro777.FastClipboard/data/FastClipboard/`.
+`flatpak/build.sh` without `--devel` builds the real id; `--bundle` also writes `flatpak/fastclipboard.flatpak`. Crates are vendored into `flatpak/vendor` (git-ignored) because the sandboxed build has no network, and the build tree goes to `~/.cache/fastclipboard-flatpak` (set `FASTCLIPBOARD_FLATPAK_CACHE` to move it), so it stays out of the repository. The sandbox gets the Wayland and X11 sockets, IPC and the tray's D-Bus name. Settings live in `~/.var/app/io.github.evandro777.FastClipboard/data/FastClipboard/`.
 
 How the signed remote is built on GitHub: [`docs/FLATPAK-SIGNING.md`](docs/FLATPAK-SIGNING.md).
 
@@ -73,6 +74,7 @@ appimage/build.sh             # needs appimagetool on PATH; writes FastClipboard
 **Gear button / Tray → Preferences…** (or `fastclipboard --prefs`) edits the appearance (follow the system, light or dark), the shortcut (click it and press the new keys), the number of entries kept and the language, and applies each change at once, without a restart (there is no OK or Apply button). A shortcut that another program already holds is refused and the old one stays. The popup stays open while Preferences or About is open, even if you click another window. It also has **Start at login** (writes `~/.config/autostart/fastclipboard.desktop`; in the Flatpak it asks the desktop through the Background portal, or writes `~/.config/autostart/io.github.evandro777.FastClipboard.desktop` itself when the optional `--filesystem=xdg-config/autostart` override is set), **Clear history** (asks first) and **About**. The same values live in `$XDG_DATA_HOME/FastClipboard/settings.toml` (defaults to `~/.local/share/FastClipboard`):
 
 - `hotkey`: modifiers (`ctrl`, `alt`, `shift`, `super`) plus one letter or digit, default `"ctrl+alt+v"`.
+- `auto_paste`: automatically paste the restored clipboard when supported, default `true`.
 - `max_items`: how many entries are kept, default `500` (the window accepts 10 to 5000).
 - `language`: `""` follows the system locale; otherwise a code such as `"pt_BR"` or `"en"`.
 - `theme`: `""` follows the system's light or dark mode; otherwise `"light"` or `"dark"`.
@@ -110,6 +112,6 @@ By default the languages follow the **Language** of the app: the app's language 
 
 ### Using your desktop's own shortcut (like CopyQ)
 
-Besides the built-in global shortcut, you can bind a key in your desktop to a command, the way it is usually done for CopyQ. The commands talk to the running instance (table above).
+On Wayland, use **Copy command** in FastClipboard Preferences and paste the command into a custom shortcut in your desktop settings. The command targets the running build, including local binaries, AppImages and Flatpaks. On X11, Preferences also offers a built-in shortcut editor.
 
 On Cinnamon: **System Settings → Keyboard → Shortcuts → Custom Shortcuts → Add custom shortcut**, command `fastclipboard --toggle` (use the full path, such as `/home/you/.local/bin/fastclipboard`, or the AppImage path, if it is not on your `PATH`; for the Flatpak use `flatpak run io.github.evandro777.FastClipboard --toggle`), then click the shortcut column and press **Super+V**. FastClipboard must already be running (start it at login in the preferences); if it is not, the command starts it and the popup does not open until you run it again.

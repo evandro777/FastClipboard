@@ -6,12 +6,13 @@ sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
 command: fastclipboard
 
-# X11 only: the clipboard watcher (XFixes), the global key grab and the paste (XTest) all go through the display.
+# Native Wayland data-control when available, X11/XWayland compatibility otherwise.
 # The tray needs the StatusNotifier watcher. No filesystem, network or GPU access (software rendering, history in the
 # app data dir). OCR needs the host's tesseract: see the README ("OCR in Flatpak"), an opt-in override, not granted here.
 finish-args:
   - --share=ipc
   - --socket=x11
+  - --socket=wayland
   - --talk-name=org.kde.StatusNotifierWatcher
 
 modules:

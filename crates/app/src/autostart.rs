@@ -35,7 +35,7 @@ pub fn is_enabled() -> bool {
 }
 
 /// The AppImage file when running from one (its mount point disappears on exit), else this binary.
-fn exe() -> Option<String> {
+pub(crate) fn exe() -> Option<String> {
     std::env::var("APPIMAGE")
         .ok()
         .or_else(|| std::env::current_exe().ok().map(|p| p.to_string_lossy().into_owned()))

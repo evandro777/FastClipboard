@@ -37,6 +37,11 @@ fn ocr_status() -> crate::ocr::Status {
 /// and the shortcut-taken error. `FASTCLIPBOARD_ABOUT=1` puts the About card on top.
 fn prefs(ui: &Main, mode: usize) {
     ui.set_settings_open(true);
+    if std::env::var_os("FASTCLIPBOARD_WAYLAND").is_some() {
+        ui.set_wayland(true);
+        ui.set_clipboard_backend(1);
+        ui.set_portal_status(4);
+    }
     ui.set_hotkey("Ctrl+Alt+V".into());
     ui.set_max_items(500);
     ui.set_language(if mode == 1 { 2 } else { 0 });

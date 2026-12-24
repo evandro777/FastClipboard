@@ -27,9 +27,9 @@ use slint::{
 };
 
 use crate::{
-    Main, Row, Tr, autostart, images, instance, ocr,
+    Main, Row, Tr, autostart, images, instance, ocr, portal,
     tray::{self, Actions, FastTray, Labels},
-    x11,
+    wayland, x11,
 };
 
 /// Language codes behind the preferences' language list (`languages` in main.slint, same order); "" = the system's.
@@ -54,7 +54,8 @@ const PASTE_POLL: Duration = Duration::from_millis(25);
 const PASTE_MAX_POLLS: u32 = 40;
 
 /// What a pick puts on the clipboard.
-enum Payload {
+#[derive(Clone)]
+pub(crate) enum Payload {
     Text(String, Option<String>),
     Image(Vec<u8>),
 }
@@ -96,7 +97,16 @@ struct App {
     ui: slint::Weak<Main>,
     history: Arc<Mutex<History>>,
     view: RefCell<View>,
-    x: x11::Handle,
+    x: Option<x11::Handle>,
+    wayland: bool,
+    data_control: bool,
+    portal: RefCell<portal::State>,
+    clipboard_portal_available: Cell<bool>,
+    portal_clipboard: Arc<AtomicBool>,
+    generation: Cell<u64>,
+    restoring: Cell<bool>,
+    on_copy: Arc<dyn Fn(String, Option<String>) + Send + Sync>,
+    on_image: Arc<dyn Fn(Vec<u8>) + Send + Sync>,
     /// The remembered popup size and everything the preferences change.
     settings: RefCell<Settings>,
     /// Read by the copy threads, so a new cap applies to the next copy.
@@ -158,7 +168,7 @@ fn debug(message: impl FnOnce() -> String) {
     }
 }
 
-pub fn run(ui: Main, settings: Settings) {
+pub fn run(ui: Main, settings: Settings, wayland: bool, data_control: bool) {
     let history = Arc::new(Mutex::new(History::load()));
     let hotkey_time = Arc::new(AtomicU32::new(0));
     let max_items = Arc::new(AtomicUsize::new(settings.max_items));
@@ -243,26 +253,68 @@ pub fn run(ui: Main, settings: Settings) {
     }) {
         return;
     }
-    let x = x11::start(on_copy, on_image, on_hotkey).unwrap_or_else(|e| {
-        eprintln!("{e}");
-        std::process::exit(1);
-    });
-    // A shortcut that is taken (or invalid) must not end the app: the tray and the preferences are how it gets fixed.
-    let hotkey_error = x.set_hotkey(&settings.hotkey).err().map(|e| {
-        eprintln!("{e}");
-        // Same codes as `record_key`: 1 not valid, 2 taken.
-        if x11::parse_hotkey(&settings.hotkey).is_none() {
-            1
-        } else {
-            2
+    let on_copy = Arc::new(on_copy);
+    let on_image = Arc::new(on_image);
+    let portal_clipboard = Arc::new(AtomicBool::new(false));
+    let x = if data_control {
+        let (copy, image) = (on_copy.clone(), on_image.clone());
+        wayland::start(move |t, h| copy(t, h), move |p| image(p));
+        None
+    } else {
+        let (copy, image) = (on_copy.clone(), on_image.clone());
+        let (active_copy, active_image) = (portal_clipboard.clone(), portal_clipboard.clone());
+        match x11::start(
+            move |t, h| {
+                if !active_copy.load(Ordering::SeqCst) {
+                    copy(t, h);
+                }
+            },
+            move |p| {
+                if !active_image.load(Ordering::SeqCst) {
+                    image(p);
+                }
+            },
+            on_hotkey,
+        ) {
+            Ok(x) => Some(x),
+            Err(e) => {
+                eprintln!("{e}");
+                if !wayland {
+                    std::process::exit(1);
+                }
+                None
+            }
         }
-    });
+    };
+    // A shortcut that is taken (or invalid) must not end the app: the tray and the preferences are how it gets fixed.
+    let hotkey_error = x
+        .as_ref()
+        .filter(|_| !wayland)
+        .and_then(|x| x.set_hotkey(&settings.hotkey).err())
+        .map(|e| {
+            eprintln!("{e}");
+            // Same codes as `record_key`: 1 not valid, 2 taken.
+            if x11::parse_hotkey(&settings.hotkey).is_none() {
+                1
+            } else {
+                2
+            }
+        });
 
     let app = Rc::new(App {
         ui: ui.as_weak(),
         history,
         view: RefCell::new(View::default()),
         x,
+        wayland,
+        data_control,
+        portal: RefCell::new(portal::State::Unavailable),
+        clipboard_portal_available: Cell::new(false),
+        portal_clipboard,
+        generation: Cell::new(0),
+        restoring: Cell::new(false),
+        on_copy,
+        on_image,
         settings: RefCell::new(settings),
         max_items,
         tray: RefCell::new(None),
@@ -281,6 +333,39 @@ pub fn run(ui: Main, settings: Settings) {
     });
     APP.with(|a| *a.borrow_mut() = Some(app.clone()));
     app.check_ocr();
+    app.sync_capabilities();
+    if wayland {
+        let app = app.clone();
+        slint::spawn_local(async move {
+            *app.portal.borrow_mut() = portal::probe().await;
+            app.sync_capabilities();
+            let clipboard_available = !app.data_control && portal::clipboard().await.is_some();
+            app.clipboard_portal_available.set(clipboard_available);
+            app.sync_capabilities();
+            if clipboard_available {
+                app.request_portal(false);
+            }
+        })
+        .unwrap();
+    }
+    ui.on_set_auto_paste({
+        let app = app.clone();
+        move |on| {
+            app.settings.borrow_mut().auto_paste = on;
+            app.settings.borrow().save();
+            if on {
+                app.request_portal(true);
+            } else {
+                app.generation.set(app.generation.get().wrapping_add(1));
+                app.paste_timer.stop();
+            }
+            app.sync_capabilities();
+        }
+    });
+    ui.on_retry_portal({
+        let app = app.clone();
+        move || app.request_portal(true)
+    });
 
     ui.on_query_changed({
         let app = app.clone();
@@ -448,9 +533,10 @@ impl App {
         debug(|| format!("open time={time}"));
         // A paste still waiting for the previous window would hit whatever is active now.
         self.paste_timer.stop();
+        self.generation.set(self.generation.get().wrapping_add(1));
         let ui = self.ui();
         if !ui.window().is_visible() {
-            self.previous.set(self.x.active_window());
+            self.previous.set(self.x.as_ref().and_then(|x| x.active_window()));
         }
         *self.view.borrow_mut() = View::default();
         ui.set_query("".into());
@@ -475,8 +561,10 @@ impl App {
         // popup visibly jumps: a position hint on the existing window, and set_position for the very first show.
         let position = self.target_position(width, height);
         if let Some((x, y)) = position {
-            if let Some(id) = self.window_id() {
-                self.x.set_position_hint(id, x, y);
+            if let Some(id) = self.window_id()
+                && let Some(handle) = &self.x
+            {
+                handle.set_position_hint(id, x, y);
             }
             ui.window().set_position(PhysicalPosition::new(x, y));
         }
@@ -484,7 +572,9 @@ impl App {
         let _ = ui.show();
         self.activate(time);
         ui.invoke_focus_search();
-        self.keep_requesting_focus();
+        if self.x.is_some() {
+            self.keep_requesting_focus();
+        }
     }
 
     fn hide(&self) {
@@ -518,7 +608,8 @@ impl App {
         let window = ui.window();
         let scale = window.scale_factor();
         let (w, h) = ((width * scale) as i32, (height * scale) as i32);
-        let (px, py) = self.x.pointer()?;
+        let x = self.x.as_ref()?;
+        let (px, py) = x.pointer()?;
         // The monitors are known only once the window exists; before that the whole screen is the bound.
         let monitors = window
             .with_winit_window(|win| {
@@ -537,7 +628,7 @@ impl App {
         let (mx, my, mw, mh) = monitors
             .into_iter()
             .find(|&(x, y, w, h)| (x..x + w).contains(&px) && (y..y + h).contains(&py))
-            .or_else(|| self.x.screen_size().map(|(w, h)| (0, 0, w, h)))
+            .or_else(|| x.screen_size().map(|(w, h)| (0, 0, w, h)))
             .unwrap_or((0, 0, i32::MAX, i32::MAX));
         let x = (px - w / 2).clamp(mx, mx + (mw - w).max(0));
         let y = (py - h / 2).clamp(my, my + (mh - h).max(0));
@@ -572,7 +663,8 @@ impl App {
     /// Hand focus to the popup using the hotkey's timestamp.
     fn activate(&self, time: u32) {
         if let Some(id) = self.window_id()
-            && let Err(e) = self.x.activate(id, time)
+            && let Some(x) = &self.x
+            && let Err(e) = x.activate(id, time)
         {
             eprintln!("could not activate window: {e}");
         }
@@ -605,7 +697,7 @@ impl App {
     /// ahead of the border while it is being dragged.
     fn pointer_on_frame(&self) -> bool {
         const MARGIN: i32 = 24;
-        let Some((px, py)) = self.x.pointer() else {
+        let Some((px, py)) = self.x.as_ref().and_then(|x| x.pointer()) else {
             return false;
         };
         let rect = self.ui().window().with_winit_window(|w| {
@@ -626,7 +718,10 @@ impl App {
         } else if ui_has_dialog(&self.ui()) {
             // Preferences and About stay while the user works elsewhere (copying the OCR command into a terminal).
             debug(|| "focus-out ignored: a dialog is open".into());
-        } else if self.window_id().is_some_and(|id| self.x.input_focus_inside(id)) {
+        } else if self
+            .window_id()
+            .is_some_and(|id| self.x.as_ref().is_some_and(|x| x.input_focus_inside(id)))
+        {
             // Pressing or releasing a grabbed key sends the window a focus-out (mode Grab/Ungrab) although the X
             // input focus never moved; only the server can tell that from a real focus change.
             debug(|| "focus-out without a focus change (key grab): ignored".into());
@@ -798,6 +893,7 @@ impl App {
         };
         // Closed right away: the popup would otherwise sit there for the seconds tesseract takes.
         self.hide();
+        let generation = self.generation.get();
         std::thread::spawn(move || {
             let lang = if lang.is_empty() {
                 ocr::auto_lang(&ui_lang)
@@ -805,7 +901,11 @@ impl App {
                 lang
             };
             match ocr::extract(&png, &lang) {
-                Ok(text) if !text.is_empty() => post(move |app| app.paste_payload(Payload::Text(text, None))),
+                Ok(text) if !text.is_empty() => post(move |app| {
+                    if app.generation.get() == generation {
+                        app.paste_payload(Payload::Text(text, None));
+                    }
+                }),
                 Ok(_) => eprintln!("ocr: no text found in the image"),
                 Err(e) => eprintln!("ocr: {e}"),
             }
@@ -878,9 +978,10 @@ impl App {
     /// A key press while the Shortcut button records. True ends the recording: the new shortcut is grabbed first and
     /// only then replaces the old one, so a taken key (`error` 2) keeps the shortcut that works.
     fn record_key(&self, text: &str, modifiers: [bool; 4]) -> bool {
+        let Some(x) = &self.x else { return false };
         let mut text = text.to_string();
         if let Some(c) = text.chars().next().filter(|_| text.chars().count() == 1)
-            && let Some(base) = self.x.base_key(c)
+            && let Some(base) = x.base_key(c)
         {
             text = base.to_string();
         }
@@ -891,7 +992,7 @@ impl App {
         let hotkey = hotkey.trim().to_lowercase();
         if x11::parse_hotkey(&hotkey).is_none() {
             ui.set_error(1);
-        } else if let Err(e) = self.x.set_hotkey(&hotkey) {
+        } else if let Err(e) = x.set_hotkey(&hotkey) {
             eprintln!("{e}");
             ui.set_error(2);
         } else {
@@ -904,12 +1005,191 @@ impl App {
         true
     }
 
+    fn sync_capabilities(&self) {
+        let ui = self.ui();
+        ui.set_auto_paste(self.settings.borrow().auto_paste);
+        ui.set_wayland(self.wayland);
+        ui.set_x_shortcut(self.x.is_some());
+        ui.set_clipboard_permission_missing(
+            self.clipboard_portal_available.get() && !self.portal_clipboard.load(Ordering::SeqCst),
+        );
+        ui.set_clipboard_backend(if self.data_control {
+            1
+        } else if self.portal_clipboard.load(Ordering::SeqCst) {
+            2
+        } else if self.wayland && self.x.is_some() {
+            3
+        } else if self.x.is_some() {
+            0
+        } else {
+            4
+        });
+        ui.set_portal_status(match &*self.portal.borrow() {
+            portal::State::Unavailable => 0,
+            portal::State::Available(_) => 1,
+            portal::State::Requesting => 2,
+            portal::State::Ready(_) => 3,
+            portal::State::Denied(_) => 4,
+        });
+    }
+
+    fn request_portal(&self, retry: bool) {
+        let (remote, previous) = match &*self.portal.borrow() {
+            portal::State::Available(remote) => (remote.clone(), None),
+            portal::State::Denied(remote) if retry => (remote.clone(), None),
+            portal::State::Ready(keyboard)
+                if retry && self.clipboard_portal_available.get() && keyboard.clipboard.is_none() =>
+            {
+                (keyboard.portal.clone(), Some(keyboard.clone()))
+            }
+            _ => return,
+        };
+        *self.portal.borrow_mut() = portal::State::Requesting;
+        self.sync_capabilities();
+        let app = APP.with(|a| a.borrow().as_ref().unwrap().clone());
+        slint::spawn_local(async move {
+            if let Some(previous) = previous {
+                previous.close().await;
+            }
+            match portal::Keyboard::authorize(remote.clone(), !app.data_control).await {
+                Ok(Some(keyboard)) => {
+                    let keyboard = Rc::new(keyboard);
+                    *app.portal.borrow_mut() = portal::State::Ready(keyboard.clone());
+                    app.portal_clipboard
+                        .store(keyboard.clipboard.is_some(), Ordering::SeqCst);
+                    app.sync_capabilities();
+                    if keyboard.clipboard.is_some() {
+                        let watch = keyboard.watch_clipboard(|t, h| (app.on_copy)(t, h), |p| (app.on_image)(p));
+                        futures_util::pin_mut!(watch);
+                        let closed = keyboard.wait_closed();
+                        futures_util::pin_mut!(closed);
+                        let _ = futures_util::future::select(watch, closed).await;
+                    } else {
+                        keyboard.wait_closed().await;
+                    }
+                    app.portal_failed(&keyboard);
+                    keyboard.close().await;
+                }
+                result => {
+                    if let Err(e) = result {
+                        eprintln!("RemoteDesktop permission: {e}");
+                    }
+                    *app.portal.borrow_mut() = portal::State::Denied(remote);
+                    app.sync_capabilities();
+                }
+            }
+        })
+        .unwrap();
+    }
+
+    fn portal_failed(&self, keyboard: &Rc<portal::Keyboard>) {
+        if matches!(&*self.portal.borrow(), portal::State::Ready(current) if Rc::ptr_eq(current, keyboard)) {
+            self.portal_clipboard.store(false, Ordering::SeqCst);
+            *self.portal.borrow_mut() = portal::State::Denied(keyboard.portal.clone());
+            self.sync_capabilities();
+        }
+    }
+
+    fn paste_wayland(&self) {
+        let portal::State::Ready(keyboard) = &*self.portal.borrow() else {
+            return;
+        };
+        let keyboard = keyboard.clone();
+        let generation = self.generation.get();
+        let app = APP.with(|a| a.borrow().as_ref().unwrap().clone());
+        slint::spawn_local(async move {
+            let result = keyboard.paste(|| app.generation.get() == generation && !app.ui().window().is_visible() && app.settings.borrow().auto_paste && matches!(&*app.portal.borrow(), portal::State::Ready(current) if Rc::ptr_eq(current, &keyboard))).await;
+            if let Err(e) = result { eprintln!("Wayland paste failed: {e}"); app.portal_failed(&keyboard); keyboard.close().await; }
+        }).unwrap();
+    }
+
     fn paste_payload(&self, payload: Payload) {
-        match payload {
-            Payload::Text(text, html) => self.x.set_clipboard(text, html),
-            Payload::Image(png) => self.x.set_clipboard_image(png),
+        if self.restoring.get() {
+            return;
+        }
+        self.paste_timer.stop();
+        self.generation.set(self.generation.get().wrapping_add(1));
+        let keyboard = match &*self.portal.borrow() {
+            portal::State::Ready(k) => Some(k.clone()),
+            _ => None,
+        };
+        if let Some(keyboard) = keyboard.filter(|k| k.clipboard.is_some()) {
+            self.restoring.set(true);
+            let app = APP.with(|a| a.borrow().as_ref().unwrap().clone());
+            let generation = self.generation.get();
+            slint::spawn_local(async move {
+                let confirmed = keyboard.restore(payload.clone()).await.is_ok();
+                app.restoring.set(false);
+                if !confirmed {
+                    app.portal_failed(&keyboard);
+                    keyboard.close().await;
+                }
+                if generation == app.generation.get() {
+                    if confirmed {
+                        app.finish_selection(true);
+                    } else {
+                        app.restore_local(payload);
+                    }
+                }
+            })
+            .unwrap();
+            return;
+        }
+        self.restore_local(payload);
+    }
+
+    fn restore_local(&self, payload: Payload) {
+        let restored = if self.data_control {
+            wayland::restore(payload)
+        } else if let Some(x) = &self.x {
+            match payload {
+                Payload::Text(text, html) => x.set_clipboard(text, html),
+                Payload::Image(png) => x.set_clipboard_image(png),
+            }
+        } else if let Payload::Text(text, None) = payload
+            && self.ui().window().is_visible()
+        {
+            // A focused native window can still copy plain text without clipboard management permission.
+            self.ui().invoke_copy_text(text.into());
+            self.paste_timer.start(
+                slint::TimerMode::SingleShot,
+                Duration::from_millis(100),
+                tick(App::finish_native_text),
+            );
+            return;
+        } else {
+            false
+        };
+        self.finish_selection(restored);
+    }
+
+    fn finish_native_text(&self) {
+        if self.ui().window().is_visible() {
+            self.finish_selection(self.ui().invoke_confirm_copy());
+        }
+    }
+
+    fn finish_selection(&self, restored: bool) {
+        if !restored {
+            eprintln!("clipboard restoration failed");
+            return;
         }
         self.hide();
+        if !self.settings.borrow().auto_paste {
+            return;
+        }
+        if self.wayland {
+            if matches!(*self.portal.borrow(), portal::State::Ready(_)) {
+                self.paste_timer.start(
+                    slint::TimerMode::SingleShot,
+                    Duration::from_millis(150),
+                    tick(App::paste_wayland),
+                );
+            } else {
+                self.request_portal(false);
+            }
+            return;
+        }
         self.paste_attempts.set(0);
         self.paste_timer
             .start(slint::TimerMode::Repeated, PASTE_POLL, tick(App::paste_tick));
@@ -918,20 +1198,21 @@ impl App {
     /// Paste once the window that was in front before the popup has focus again. Pasting on a fixed delay fails
     /// whenever the window manager is slower than the delay.
     fn paste_tick(&self) {
+        let Some(x) = &self.x else { return };
         let attempts = self.paste_attempts.get() + 1;
         self.paste_attempts.set(attempts);
         let previous = self.previous.get();
-        let active = self.x.active_window();
+        let active = x.active_window();
         let ready = match previous {
             // Give the application a moment to react to getting focus back.
-            Some(window) => active == Some(window) && attempts >= 3 && self.x.input_focus_inside(window),
+            Some(window) => active == Some(window) && attempts >= 3 && x.input_focus_inside(window),
             None => attempts >= 6,
         };
         if !ready && attempts == 8 {
             // The WM did not restore focus by itself.
             if let Some(window) = previous {
                 debug(|| format!("restoring focus to {window:#x} (active {active:?})"));
-                self.x.focus(window);
+                x.focus(window);
             }
         }
         if ready || attempts >= PASTE_MAX_POLLS {
@@ -939,7 +1220,7 @@ impl App {
             // On timeout the previous window may be gone or the user went elsewhere: keep the text on the
             // clipboard instead of sending Ctrl+V to an unrelated window.
             if previous.is_none() || active == previous {
-                let result = self.x.paste(active.is_some_and(|w| self.x.is_terminal(w)));
+                let result = x.paste(active.is_some_and(|w| x.is_terminal(w)));
                 debug(|| format!("paste after {attempts} polls, active {active:?}, previous {previous:?}: {result:?}"));
                 if let Err(e) = result {
                     eprintln!("paste failed: {e}");

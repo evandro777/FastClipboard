@@ -30,6 +30,7 @@ pub struct Settings {
     pub ocr_lang: String,
     /// "" follows the system's light or dark mode; otherwise "light" or "dark".
     pub theme: String,
+    pub auto_paste: bool,
 }
 
 impl Default for Settings {
@@ -42,6 +43,7 @@ impl Default for Settings {
             hotkey: "ctrl+alt+v".into(),
             ocr_lang: String::new(),
             theme: String::new(),
+            auto_paste: true,
         }
     }
 }
@@ -103,6 +105,7 @@ mod tests {
     #[test]
     fn old_files_still_load() {
         let parsed: Settings = toml::from_str("width = 700").unwrap();
+        assert!(parsed.auto_paste);
         assert_eq!(
             (
                 parsed.width,

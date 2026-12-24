@@ -121,7 +121,8 @@ System deps: `libfontconfig-dev libxkbcommon-dev libxkbcommon-x11-dev libx11-dev
 ## Architecture decisions (inherited from FastMoji, measured there)
 
 - **Software renderer only** (`winit` + `software`, forced in `main.rs` and in `Cargo.toml` features with `default-features = false`): ~27 MB RSS versus ~108 MB with the GL renderer.
-- No async runtime. Scans/work in threads, results handed to the UI thread with `slint::invoke_from_event_loop`.
+- No Tokio runtime. Scans/work in threads, results handed to the UI thread with `slint::invoke_from_event_loop`. The Wayland RemoteDesktop and Clipboard portals use `ashpd` with async-io and `slint::spawn_local`.
+- `wayland.rs` monitors ext/wlr data-control selection events, preserves text/HTML/PNG and skips password-manager hints and FastClipboard's restoration MIME marker. When data-control is absent, the Clipboard portal is requested on a keyboard-only RemoteDesktop session if available. The XWayland popup and watcher provide compatibility while the permission is unavailable or revoked. On Wayland use a desktop `fastclipboard --toggle` shortcut, and manual paste when keyboard permission is unavailable. In nested Muffin, send test input through its outer Xvfb window: XWayland's XTEST bridge can fail with an EI setup error.
 - Never hold a `RefCell` borrow while calling something that makes Slint re-read a model.
 - `ListView` only estimates the position of rows it has not built, and rows here have two heights: never compute `content-y` from summed row heights. Scroll with `ensure-row-visible`, and ask the row itself where it is.
 - Keep dependencies few and light.
@@ -173,7 +174,7 @@ Work on branches, PRs to `master`. CI: `ci.yml` (fmt, clippy, tests, MSRV, metai
 App id `io.github.evandro777.FastClipboard`; `flatpak/build.sh --devel` installs `...FastClipboard.Devel` next to a release. Needs `flatpak-builder` and
 `org.freedesktop.Sdk//26.08` + `org.freedesktop.Sdk.Extension.rust-stable//26.08`. The owner uses the Flatpak build.
 
-- Permissions: `--share=ipc`, `--socket=x11` (X11 has no sandbox, so XFixes/XGrabKey/XTest work as on the host) and
+- Permissions: `--share=ipc`, `--socket=wayland`, `--socket=x11` (X11 has no sandbox, so XFixes/XGrabKey/XTest work as on the host) and
   `--talk-name=org.kde.StatusNotifierWatcher`. Nothing else; keep it that way.
 - Inside the sandbox (`FLATPAK_ID` set, `autostart::in_flatpak`): the instance socket is `$XDG_RUNTIME_DIR/app/$FLATPAK_ID/fastclipboard.sock` (the only
   dir shared between `flatpak run`s); the tray is built with `disable_dbus_name(true)` (ksni's pid-based bus name may not be owned);
@@ -189,4 +190,4 @@ App id `io.github.evandro777.FastClipboard`; `flatpak/build.sh --devel` installs
 
 ## Open items
 
-- Not done: Wayland, image formats other than PNG.
+- Native data-control text, HTML and PNG were verified on a private headless Sway compositor, including restoration, deduplication and the password-manager exclusion. Current Cinnamon Wayland manual paste was verified in nested Muffin, including plain text with XWayland disabled. The Clipboard and keyboard portals were verified against an isolated mock; real portal implementation testing, Flatpak Wayland build verification and image formats other than PNG remain open.
