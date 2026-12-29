@@ -45,7 +45,12 @@ fn main() {
     let wayland = fixtures::mode().is_none() && wayland::is_session();
     let data_control = wayland && wayland::watcher().is_some();
     let mut builder = slint::winit_030::winit::event_loop::EventLoop::with_user_event();
-    if fixtures::mode().is_some() || (!data_control && std::env::var_os("DISPLAY").is_some()) {
+    // On Wayland, DISPLAY can point to an XWayland server the sandbox cannot reach.
+    if fixtures::mode().is_some()
+        || (!data_control
+            && std::env::var_os("DISPLAY").is_some()
+            && (!wayland || x11rb::rust_connection::RustConnection::connect(None).is_ok()))
+    {
         use slint::winit_030::winit::platform::x11::EventLoopBuilderExtX11;
         builder.with_x11();
     }

@@ -44,7 +44,7 @@ Works on **X11** (tested on Cinnamon). On **Wayland**, FastClipboard uses the co
 
 Automatic paste is enabled by default and can be turned off in Preferences. Wayland requests keyboard permission through the RemoteDesktop portal, without screen sharing. Preferences shows the active clipboard backend, keyboard permission status and an option to retry permission. After a denied or revoked permission, paste manually using the restored clipboard.
 
-On systems without data-control, granted clipboard access or XWayland, background history is unavailable. An existing plain-text entry can still be copied from the focused native window.
+FastClipboard opens a native Wayland window if it cannot connect to XWayland. Without data-control, granted clipboard access or XWayland, background history is unavailable. An existing plain-text entry can still be copied from the focused native window.
 
 The tray icon needs a StatusNotifier host (Cinnamon, KDE and GNOME with the AppIndicator extension have one). Without one the app prints a message and keeps working, only without the icon.
 
